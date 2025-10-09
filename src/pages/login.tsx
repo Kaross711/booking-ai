@@ -17,26 +17,27 @@ export default function Login() {
         setLoading(true);
         setMsg(null);
 
-        const { error } = await supabase.auth.signInWithPassword({
-            email,
-            password: pw,
-        });
+        const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
         setLoading(false);
 
         if (error) {
-            setMsg(`Fout: ${error.message}`);
+            setMsg("Inloggen mislukt. Controleer e-mail en wachtwoord en probeer opnieuw.");
             return;
         }
         router.push("/dashboard");
     }
 
     return (
-        <main className="min-h-screen bg-neutral-950 text-neutral-100 flex items-center justify-center p-6">
-            <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl p-6">
-                <h1 className="text-xl font-semibold mb-4">Restaurant login</h1>
+        <main className="min-h-screen bg-neutral-50 text-neutral-900 flex items-center justify-center p-6">
+            <div className="w-full max-w-md bg-white border border-neutral-200 shadow-sm rounded-2xl p-7">
+                <h1 className="text-2xl font-semibold tracking-tight mb-1">Restaurant login</h1>
+                <p className="text-sm text-neutral-600 mb-6">
+                    Log in om reserveringen te beheren.
+                </p>
+
                 <form onSubmit={handlePassword} className="grid gap-3">
                     <input
-                        className="bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2"
+                        className="bg-white rounded-xl px-3 py-2.5 outline-none border border-neutral-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition"
                         placeholder="E-mail"
                         type="email"
                         value={email}
@@ -44,7 +45,7 @@ export default function Login() {
                         required
                     />
                     <input
-                        className="bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2"
+                        className="bg-white rounded-xl px-3 py-2.5 outline-none border border-neutral-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition"
                         placeholder="Wachtwoord"
                         type="password"
                         value={pw}
@@ -53,21 +54,24 @@ export default function Login() {
                     />
                     <button
                         disabled={loading}
-                        className="bg-emerald-500 hover:bg-emerald-600 rounded-xl px-4 py-2 font-medium"
+                        className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl px-4 py-3 font-medium transition"
                     >
                         {loading ? "Bezig..." : "Inloggen"}
                     </button>
-                    {msg && <div className="text-sm text-red-300">{msg}</div>}
+                    {msg && (
+                        <div className="rounded-xl border border-red-200 bg-red-50 text-red-800 p-3 text-sm">
+                            ❌ {msg}
+                        </div>
+                    )}
                 </form>
 
-                {/* Terug-venster */}
-                <div className="mt-6 bg-neutral-800 border border-neutral-700 rounded-xl p-4 text-center">
-                    <p className="text-neutral-300 mb-2">Wil je terug naar de keuze-pagina?</p>
+                <div className="mt-6 bg-neutral-50 border border-neutral-200 rounded-xl p-4 text-center">
+                    <p className="text-neutral-600 mb-2">Wil je terug naar de keuze-pagina?</p>
                     <Link
                         href="/"
-                        className="inline-block bg-neutral-700 hover:bg-neutral-600 text-sm text-white px-4 py-2 rounded-lg"
+                        className="inline-block bg-neutral-800 hover:bg-neutral-700 text-sm text-white px-4 py-2 rounded-lg"
                     >
-                        ← Terug naar begin pagina
+                        ← Terug naar beginpagina
                     </Link>
                 </div>
             </div>

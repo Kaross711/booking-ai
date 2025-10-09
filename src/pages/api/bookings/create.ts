@@ -1,59 +1,51 @@
+// src/pages/api/bookings/create.ts
 import type { NextApiRequest, NextApiResponse } from "next";
 import { supabaseAdmin } from "@/lib/supabase";
-import { CreateBookingSchema } from "@/lib/schemas";
+
+const isDev = process.env.NODE_ENV !== "production";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
-    const parsed = CreateBookingSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-    const { restaurant_id, customer_name, phone, email, party_size, start_at, duration_min, notes } = parsed.data;
+    try {
+        const {
+            restaurant_id, customer_name, party_size, start_at,
+            duration_min = 90, phone = "", email = "", notes = "",
+        } = req.body || {};
 
-    const start = new Date(start_at);
-    const end = new Date(start.getTime() + duration_min * 60000);
+        if (!restaurant_id || !customer_name || !party_size || !start_at) {
+            console.error("[BOOKING_CREATE_VALIDATION]", { restaurant_id, customer_name, party_size, start_at });
+            return res.status(400).json({ error: "Ontbrekende velden." });
+        }
 
-    // Actieve tafels
-    const { data: tables, error: tErr } = await supabaseAdmin
-        .from("tables")
-        .select("id, seats, is_active")
-        .eq("restaurant_id", restaurant_id)
-        .eq("is_active", true);
-    if (tErr) return res.status(500).json({ error: tErr.message });
+        const { data, error } = await supabaseAdmin.rpc("create_booking_with_auto_assign", {
+            p_restaurant_id: String(restaurant_id),
+            p_customer_name: String(customer_name),
+            p_party_size: Number(party_size),
+            p_start_at: new Date(String(start_at)).toISOString(),
+            p_duration_min: Number(duration_min),
+            p_phone: String(phone),
+            p_email: String(email),
+            p_notes: String(notes),
+        });
 
-    // Overlappende boekingen
-    const { data: bookings, error: bErr } = await supabaseAdmin
-        .from("bookings")
-        .select("table_ids, start_at, end_at, status")
-        .eq("restaurant_id", restaurant_id)
-        .neq("status", "cancelled")
-        .lte("start_at", end.toISOString())
-        .gte("end_at", start.toISOString());
-    if (bErr) return res.status(500).json({ error: bErr.message });
+        if (error) {
+            console.error("[BOOKING_CREATE_RPC_ERROR]", error);
+            return res.status(400).json({
+                error:
+                    error.message?.includes("no_table_allocation")
+                        ? "Op dit tijdstip is er geen geschikte tafel vrij voor dit aantal personen."
+                        : isDev
+                            ? `${error.message || "Onbekende fout"} (code=${error.code ?? "?"})`
+                            : "Er ging iets mis bij het maken van de reservering.",
+            });
+        }
 
-    const occupied = new Set<string>();
-    (bookings ?? []).forEach(b => (b.table_ids ?? []).forEach((tid: string) => occupied.add(tid)));
-
-    const freeTables = (tables ?? []).filter(t => !occupied.has(t.id));
-    const chosen = freeTables.find(t => t.seats >= party_size);
-    if (!chosen) return res.status(409).json({ error: "Geen geschikte tafel beschikbaar" });
-
-    const { data, error } = await supabaseAdmin
-        .from("bookings")
-        .insert({
-            restaurant_id,
-            customer_name,
-            phone,
-            email,
-            party_size,
-            start_at: start.toISOString(),
-            end_at: end.toISOString(),
-            status: "confirmed",
-            table_ids: [chosen.id],
-            notes
-        })
-        .select("*")
-        .single();
-
-    if (error) return res.status(500).json({ error: error.message });
-    return res.status(201).json({ booking: data });
+        return res.status(200).json({ booking: data });
+    } catch (e: any) {
+        console.error("[BOOKING_CREATE_HANDLER_ERROR]", e);
+        return res.status(500).json({
+            error: isDev ? e?.message || "Internal error" : "Er ging iets mis bij het maken van de reservering.",
+        });
+    }
 }
